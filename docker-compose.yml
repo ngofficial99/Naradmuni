@@ -1,0 +1,144 @@
+version: '3.8'
+
+services:
+  # Redis only - using local PostgreSQL
+  redis:
+    image: redis:7-alpine
+    container_name: context-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - context-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: context-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/context_db
+      - REDIS_URL=redis://redis:6379
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+      - /tmp/repo_cache:/tmp/repo_cache  # For cloned repositories
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - context-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Access local PostgreSQL
+
+  # Celery Worker
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: context-celery-worker
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/context_db
+      - REDIS_URL=redis://redis:6379
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+      - /tmp/repo_cache:/tmp/repo_cache
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: celery -A app.worker.celery_app worker --loglevel=info
+    networks:
+      - context-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Celery Beat (Scheduler)
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: context-celery-beat
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/context_db
+      - REDIS_URL=redis://redis:6379
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: celery -A app.worker.celery_app beat --loglevel=info
+    networks:
+      - context-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # MCP Server for Claude Code
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    container_name: context-mcp-server
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/context_db
+      - REDIS_URL=redis://redis:6379
+      - BACKEND_URL=http://backend:8000
+      - PYTHONUNBUFFERED=1
+    env_file:
+      - .env
+    volumes:
+      - ./mcp-server:/app
+    depends_on:
+      - backend
+      - redis
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+    networks:
+      - context-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: context-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+      - VITE_MCP_URL=http://localhost:8001
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    command: npm run dev -- --host
+    networks:
+      - context-network
+
+volumes:
+  redis_data:
+
+networks:
+  context-network:
+    driver: bridge

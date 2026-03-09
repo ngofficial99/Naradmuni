@@ -1,0 +1,75 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+**/*.pem
+**/*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.tox/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+backend/venv/
+
+# Node
+node_modules/
+frontend/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs
+dist/
+build/
+frontend/dist/
+*.egg-info/
+
+# Runtime / cache
+*.log
+tmp/
+.tmp/
+/tmp/repo_cache/
+
+# Project-local tooling
+.claude/
+
+# Git metadata snapshots / temporary dumps
+*.patch
+*.diff
+
+# Reference docs not intended for remote
+ARCHITECTURE.md
+CLAUDE.md
+CURRENT_STATUS.md
+FRONTEND_COMPLETE.md
+FRONTEND_IMPLEMENTATION_GUIDE.md
+GETTING_STARTED.md
+GITHUB_INTEGRATION_SUMMARY.md
+GITHUB_SETUP_GUIDE.md
+IMPLEMENTATION_SUMMARY.md
+MARKET_RESEARCH_AND_ANALYSIS.md
+MVP_COMPLETE.md
+PROJECT_STATUS.md
+TECH_STACK.md
